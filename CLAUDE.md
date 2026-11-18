@@ -201,7 +201,7 @@ seafarer-panel-backend/
 
 ### Yayına alma (2026-11-10, hazır ama denenmedi)
 - `Dockerfile` (Python 3.14 + tesseract, root olmayan kullanıcı, `--proxy-headers`), frontend `Dockerfile` (node build → caddy), `deploy/`: `docker-compose.yml` (db, migrate, api, web, backup), `Caddyfile` (HTTPS, CSP/HSTS, `/api` → api), `backup.sh` (gece `pg_dump`, 14 gün), `.env.example`, `README.md` (adım adım VPS kurulumu). Production: `DOCS_ENABLED=false`, `COOKIE_SECURE=true`.
-- Bu bilgisayarda Docker yok: image'lar hiç derlenmedi, compose hiç çalıştırılmadı. İlk kurulumda (VPS veya Docker Desktop) hatalar çıkabilir.
+- Docker Desktop bu bilgisayarda kurulu (2026-11-18: Docker 29.9, Compose 5.7; kullanmadan önce Docker Desktop açılmalı, yoksa "dockerDesktopLinuxEngine" bulunamadı hatası). Image'lar henüz derlenmedi, compose henüz çalıştırılmadı: ilk denemede hatalar çıkabilir.
 
 ### Bilinen açıklar / yapılacaklar
 - Kullanıcı silinince `uploads/<user_id>/` temizleniyor (`POST /account/delete`, 2026-11-10)
