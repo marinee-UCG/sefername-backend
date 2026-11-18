@@ -52,6 +52,10 @@ class LoginThrottle:
     def reset(self, key: str) -> None:
         with self._lock:
             self._failures.pop(key, None)
+            
+    def clear(self):
+        with self. _lock:
+            self._failures.clear()
 
 
 login_throttle = LoginThrottle()

@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import extract_throttle,login_throttle,register_throttle
 from app.core.config import settings
 from app.database import Base,get_db
 from app.main import app
@@ -40,3 +41,16 @@ def client(db_session):
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def auth_client(client):
+    client.post("/auth/register",json={"email":"sailor@example.com","password":"secret123"})
+    client.post("/auth/login",data={"username":"sailor@example.com","password":"secret123"})
+    return client
+
+@pytest.fixture(autouse=True)
+def reset_rate_limits():
+    login_throttle.clear()
+    register_throttle.clear()
+    extract_throttle.clear()
