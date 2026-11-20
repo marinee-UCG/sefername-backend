@@ -58,7 +58,7 @@ def create_voyage(
     if voyage_in.from_port_id == voyage_in.to_port_id :
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="Departure and arrival ports must be different "
+            detail="Departure and arrival ports must be different"
         )
     from_port=db.get(Port,voyage_in.from_port_id)
     to_port=db.get(Port,voyage_in.to_port_id)
