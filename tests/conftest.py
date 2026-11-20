@@ -9,6 +9,8 @@ from app.core.config import settings
 from app.database import Base,get_db
 from app.main import app
 
+from app.models.port import Port
+
 if settings.test_database_url is None:
     raise RuntimeError("TEST_DATABASE_URL is not set in .env")
 
@@ -54,3 +56,11 @@ def reset_rate_limits():
     login_throttle.clear()
     register_throttle.clear()
     extract_throttle.clear()
+
+@pytest.fixture
+def ports(db_session):
+    istanbul=Port(name="Istanbul",country_code="TR",locode="TRIST",lat=41.01,lon=28.97)
+    mersin=Port(locode="TRMER",name="Mersin",country_code="TR",lat=36.80,lon=34.63)
+    db_session.add_all([istanbul,mersin])
+    db_session.flush()
+    return {"istanbul":istanbul,"mersin":mersin}

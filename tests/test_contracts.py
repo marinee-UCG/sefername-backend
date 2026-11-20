@@ -111,3 +111,18 @@ def test_delete_contract(auth_client):
 
     assert null_get.status_code == 404
 
+def test_contract_with_voyage_cannot_be_deleted(auth_client,ports):
+    finished_contract=auth_client.post("/contracts",json=contract_json("2025-03-01","2025-09-01"))
+
+    assert finished_contract.status_code == 201
+    finished_contract_id=finished_contract.json()["id"]
+
+    voyage=auth_client.post("/voyages",json={"contract_id":finished_contract_id,"from_port_id":ports["istanbul"].id,"to_port_id":ports["mersin"].id,"cosp_at":"2025-04-01T08:00:00+00:00","eosp_at":"2025-04-04T08:00:00+00:00"})
+
+    assert voyage.status_code == 201
+
+    delete_response=auth_client.delete(f"/contracts/{finished_contract_id}")
+    assert delete_response.status_code == 409
+    assert delete_response.json()["detail"] == "This contract has voyages.Delete them first"
+
+
