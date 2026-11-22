@@ -98,7 +98,7 @@ docker compose start api
 ```
 Komutlar `backup` container'ının içinde çalışır (parola ve bağlantı bilgileri orada tanımlı), PowerShell'den de aynen yazılabilir. Elle şifreli döküm almak için: `docker compose exec backup sh -c 'pg_dump --format=custom | openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASSPHRASE -out /backups/elle.dump.enc'`.
 
-> Bu yedek düzeni Docker'da henüz hiç çalıştırılmadı (bu bilgisayarda Docker yok). İlk kurulumda bir gece bekleyip iki `.enc` dosyasının oluştuğunu ve yukarıdaki geri yüklemenin çalıştığını mutlaka dene.
+> 2026-11-23'te yerelde Docker Desktop ile denendi: elle şifreli döküm, kullanıcıları silme, yukarıdaki komutlarla geri yükleme, veri geri geldi. Sunucuda ilk kurulumda bir kez daha dene. Not: `backup` container'ı açılır açılmaz ilk yedeği alır ve migration'ı beklemez; ilk gecenin dökümü boş olabilir, boyutuna bak.
 
 ## 7. Güncelleme
 
