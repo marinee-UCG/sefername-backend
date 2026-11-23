@@ -156,24 +156,18 @@ def signon_card(contract: Contract, user_contracts: list[Contract]) -> dict:
     }
 
 
-# The under way card shows where the ship was this long ago, never where it is now
-UNDERWAY_DELAY = timedelta(hours=48)
-
-
 def underway_card(voyage: Voyage, now: datetime) -> dict:
-    """A voyage under way, from its noon reports. The chart and the area name use only reports at least
-    48 hours old (the track's end fades out there); no destination anywhere. The numbers (miles, speed,
-    wind, daily distances) come from all reports: they tell how the passage goes, not where the ship is."""
+    """A voyage under way, from its noon reports. The chart runs from the port to the latest noon report
+    (the user chose to share the leg as it stands); still no destination anywhere. The numbers (miles,
+    speed, wind, daily distances) come from the same reports."""
     reports = list(voyage.noon_reports)
     latest = reports[-1]
     port = voyage.from_port
     start = (port.lon, port.lat)
-    # Only positions old enough to show
-    shown = [(r.lon, r.lat) for r in reports if r.recorded_at <= now - UNDERWAY_DELAY]
-    coords, _ = track([start] + shown) if shown else ((start,), 0.0)
-    where = shown[-1] if shown else start
-    # Miles and speed up to the latest noon, along the sea lanes like the rest of the app
-    _, sailed_nm = track([start] + [(r.lon, r.lat) for r in reports])
+    shown = [(r.lon, r.lat) for r in reports]
+    # The track and its miles up to the latest noon, along the sea lanes like the rest of the app
+    coords, sailed_nm = track([start] + shown)
+    where = shown[-1]
     hours = (latest.recorded_at - voyage.cosp_at).total_seconds() / 3600
     daily = [d["distance_nm"] for d in with_distances(voyage, reports)]
     return {
