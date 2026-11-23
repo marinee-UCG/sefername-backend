@@ -1,5 +1,7 @@
 import pytest
 
+from tests.helpers import sign_in,sign_out
+
 
 
 def voyage_json(contract_id:int,from_port,to_port,cosp_at:str,eosp_at:str |None = None):
@@ -72,12 +74,12 @@ def test_eosp_ends_voyage_once(auth_client,contract_id,ports):
     assert second.json()["detail"] == "This voyage has already ended."
 
 def test_cannot_add_voyage_to_another_users_contract(auth_client,contract_id,ports):
-    logout=auth_client.post("/auth/logout")
+    logout=sign_out(auth_client)
     assert logout.status_code == 204
     register=auth_client.post("/auth/register",json={"email":"intruder@example.com","password":"intruder1234"})
     assert register.status_code == 201
-    login=auth_client.post("/auth/login",data={"username":"intruder@example.com","password":"intruder1234"})
-    assert login.status_code == 204
+    login=sign_in(auth_client,"intruder@example.com","intruder1234")
+    assert login.status_code == 200
 
     intruder_voyage=auth_client.post("/voyages",json=voyage_json(contract_id,ports["istanbul"],ports["mersin"],"2025-05-03T08:00:00+00:00"))
     assert intruder_voyage.status_code == 404

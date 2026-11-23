@@ -112,7 +112,7 @@ Büyük bir migration'dan önce elle bir döküm al (komut 6. bölümde, "Elle �
 ## Güvenlik notları
 
 - Dışarı açık tek port Caddy'nin (80/443). API ve veritabanının portu yok.
-- Production'da Swagger kapalı (`DOCS_ENABLED=false`), cookie'ler `Secure` (`COOKIE_SECURE=true`).
+- Production'da Swagger kapalı (`DOCS_ENABLED=false`, varsayılan da kapalı). Giriş sadece token ile (iOS uygulaması); cookie ve CORS yok.
 - Login deneme sınırı gerçek istemci adresini Caddy'nin `X-Forwarded-For` başlığından okur (`--proxy-headers`).
 - `index.html`'deki tema betiği değişirse `Caddyfile`'daki CSP hash'i de değişmeli, yoksa betik engellenir. Yeni hash:
   ```bash

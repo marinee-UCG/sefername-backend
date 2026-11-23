@@ -1,5 +1,7 @@
 import pytest
 
+from tests.helpers import sign_in,sign_out
+
 from app.services.weather import Weather
 
 @pytest.fixture(autouse=True)
@@ -63,12 +65,12 @@ def test_distance_is_from_previous_noon(auth_client,voyage_id):
     assert data[1]["distance_nm"] == pytest.approx(124.5,abs=0.5)
 
 def test_cannot_touch_another_users_voyage(auth_client,voyage_id):
-    logout=auth_client.post("/auth/logout")
+    logout=sign_out(auth_client)
     assert logout.status_code == 204
     register=auth_client.post("/auth/register",json={"email":"intruder@example.com","password":"intruder1234"})
     assert register.status_code == 201
-    login=auth_client.post("/auth/login",data={"username":"intruder@example.com","password":"intruder1234"})
-    assert login.status_code == 204
+    login=sign_in(auth_client,"intruder@example.com","intruder1234")
+    assert login.status_code == 200
     intruder_noon=auth_client.post(f"voyages/{voyage_id}/noon-reports",json={"recorded_at":"2025-04-02T09:00:00+00:00","lat":39.5,"lon":25.8,"note":"Calm"})
     assert intruder_noon.status_code == 404
     assert intruder_noon.json()["detail"] =="No voyage found"

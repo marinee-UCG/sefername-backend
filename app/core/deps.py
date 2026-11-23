@@ -3,7 +3,7 @@ from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.core.sessions import is_session_active
-from app.core.security import decode_token,ACCESS_TOKEN_COOKIE
+from app.core.security import decode_token
 from app.database import get_db
 from app.models.user import User
 
@@ -16,7 +16,6 @@ credentials_exception = HTTPException(
    )
    
 def get_current_user(request:Request,token:str | None =Depends(oauth2_scheme),db:Session=Depends(get_db)) -> User:
-    token = request.cookies.get(ACCESS_TOKEN_COOKIE) or token
     if token is None:
         raise credentials_exception
     claims=decode_token(token)

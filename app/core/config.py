@@ -35,10 +35,9 @@ class Settings(BaseSettings):
     apple_team_id:str|None=None
     apple_key_id:str|None=None
     apple_private_key:str|None=None
-    cors_origins:list[str]=["http://localhost:5173"]
-    cookie_secure:bool=False
-    # Swagger (/docs) is handy on the laptop; on the server it would show every endpoint to anyone
-    docs_enabled:bool=True
+    # Swagger (/docs) is handy on the laptop (DOCS_ENABLED=true in its .env); on the server it would show
+    # every endpoint to anyone, so it is off unless turned on
+    docs_enabled:bool=False
     promotion_service_days:int=900
     news_feed_url:str="https://www.trthaber.com/manset_articles.rss"
     news_refresh_minutes:int=15

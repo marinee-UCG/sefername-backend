@@ -12,7 +12,7 @@ from app.core.config import settings
 from app.core.deps import get_current_user
 from app.core.rate_limit import MAX_FAILURES_PER_ACCOUNT, login_throttle
 from app.core.security import hash_password, verify_password
-from app.core.sessions import clear_cookies, end_all_sessions
+from app.core.sessions import end_all_sessions
 from app.database import get_db
 from app.models.certificate import Certificate
 from app.models.contract import Contract
@@ -136,7 +136,6 @@ def delete_account(
     confirm_it_is_you(current_user, delete_in, request, db)
     # Every step (Apple, database, files, log) lives in services/account_deletion.py
     delete_user(db, current_user, by="user", ip=request.client.host if request.client else None)
-    clear_cookies(response)
     response.status_code = status.HTTP_204_NO_CONTENT
     return response
 

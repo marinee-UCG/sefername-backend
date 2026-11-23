@@ -1,4 +1,6 @@
 import pytest
+
+from tests.helpers import sign_in,sign_out
 from datetime import date,timedelta
 
 def contract_json(start_date:str,end_date:str | None = None) ->dict:
@@ -73,10 +75,10 @@ def test_cannot_touch_another_users_contract(auth_client):
     assert created.status_code == 201
     contract_id=created.json()["id"]
 
-    logout=auth_client.post("/auth/logout")
+    logout=sign_out(auth_client)
     assert logout.status_code == 204
     auth_client.post("/auth/register",json={"email":"intruder@example.com","password":"secret123456"})
-    auth_client.post("/auth/login",data={"username":"intruder@example.com","password":"secret123456"})
+    sign_in(auth_client,"intruder@example.com","secret123456")
     response1=auth_client.get(f"/contracts/{contract_id}")
     response2=auth_client.patch(f"/contracts/{contract_id}",json={"company":"Hacked"}) 
     response3=auth_client.delete(f"/contracts/{contract_id}") 
@@ -85,8 +87,8 @@ def test_cannot_touch_another_users_contract(auth_client):
     assert response2.status_code == 404
     assert response3.status_code == 404
 
-    auth_client.post("/auth/logout")
-    auth_client.post("/auth/login",data={"username":"sailor@example.com","password":"secret123"})
+    sign_out(auth_client)
+    sign_in(auth_client,"sailor@example.com","secret123")
     again=auth_client.get("/contracts")
 
     assert len(again.json()) == 1

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Form, HTTPException, status,Response,Request
+from fastapi import APIRouter, Depends, HTTPException, status,Request
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -7,7 +7,7 @@ from datetime import date,datetime,timedelta,timezone
 from fastapi.security import OAuth2PasswordRequestForm
 from app.core.security import hash_password,verify_password,DUMMY_PASSWORD_HASH
 from app.core.rate_limit import login_throttle,register_throttle,MAX_FAILURES_PER_ACCOUNT,MAX_FAILURES_PER_ADDRESS,MAX_REGISTRATIONS_PER_ADDRESS,MAX_FAILURES_PER_EMAIL
-from app.core.sessions import REFRESH_TOKEN_COOKIE,SessionError,SessionTokens,clear_cookies,end_session,refresh_session,start_session,set_session_cookies
+from app.core.sessions import SessionError,SessionTokens,end_session,refresh_session,start_session
 
 from app.services.apple_links import store_refresh_token
 from app.services.social_auth import ProviderDisabledError,ProviderUnavailableError,SocialAuthError,SocialIdentity,verify_id_token
@@ -21,10 +21,9 @@ from app.core.audit import security_event
 
 router =APIRouter(prefix="/auth",tags=["auth"])
 
-# Two doors into the same sessions:
-#   web (browser)  /auth/login, /auth/refresh, /auth/logout              tokens travel in httpOnly cookies
-#   native (iOS)   /auth/token, /auth/token/refresh, /auth/token/revoke  tokens travel in the JSON body
-# A refresh token never lands where the web page's JavaScript could read it.
+# One door, the app's: /auth/token, /auth/token/refresh, /auth/token/revoke, tokens in the JSON body and
+# kept in the iPhone's Keychain. The web's cookie door was taken out (2026-11-23): the web is not used,
+# and a door nobody uses is only something to attack.
 
 
 def authenticate(request:Request,form_data:OAuth2PasswordRequestForm,db:Session) ->User:
@@ -154,47 +153,6 @@ def register(user_in:UserCreate,request:Request,db:Session=Depends(get_db)):
     return user
 
 
-# ---------- Web: cookies ----------
-
-@router.post("/login",status_code=status.HTTP_204_NO_CONTENT)
-def login(
-    request:Request,
-    response:Response,
-    form_data:OAuth2PasswordRequestForm=Depends(),
-    remember:bool=Form(True),
-    db:Session=Depends(get_db),
-):
-    user=authenticate(request,form_data,db)
-    tokens=start_session(db,user.id,persistent=remember)
-    # Nothing in the body: the page never sees a token, only the browser holds them
-    set_session_cookies(response,tokens)
-    response.status_code=status.HTTP_204_NO_CONTENT
-    return response
-
-
-@router.post("/refresh",status_code=status.HTTP_204_NO_CONTENT)
-def refresh(request:Request,response:Response,db:Session=Depends(get_db)):
-    try:
-        tokens=refresh_session(db,request.cookies.get(REFRESH_TOKEN_COOKIE))
-    except SessionError:
-        # The response that says "sign in again" also takes the dead cookies away
-        failed=Response(status_code=status.HTTP_401_UNAUTHORIZED)
-        clear_cookies(failed)
-        return failed
-    set_session_cookies(response,tokens)
-    response.status_code=status.HTTP_204_NO_CONTENT
-    return response
-
-
-@router.post("/logout",status_code=status.HTTP_204_NO_CONTENT)
-def logout(request:Request,response:Response,db:Session=Depends(get_db)):
-    # The whole session ends: its access tokens stop working on the next request too
-    end_session(db,request.cookies.get(REFRESH_TOKEN_COOKIE))
-    clear_cookies(response)
-    response.status_code=status.HTTP_204_NO_CONTENT
-    return response
-
-
 # ---------- Native (iOS): JSON body, kept in the Keychain ----------
 
 @router.post("/token",response_model=TokenPair)
@@ -229,7 +187,7 @@ def revoke_token(refresh_in:RefreshIn,db:Session=Depends(get_db)):
     end_session(db,refresh_in.refresh_token)
 
 
-# ---------- Sign in with Google / Apple (both doors) ----------
+# ---------- Sign in with Google / Apple ----------
 
 def verified_identity(provider:str,login_in:SocialLoginIn,request:Request) -> SocialIdentity:
     """The provider's ID token checked (services/social_auth.py), its errors turned into HTTP codes."""
@@ -271,26 +229,9 @@ def social_user(provider:str,login_in:SocialLoginIn,request:Request,db:Session) 
     return user
 
 
-def web_social_login(provider:str,login_in:SocialLoginIn,request:Request,response:Response,db:Session) -> Response:
-    user=social_user(provider,login_in,request,db)
-    set_session_cookies(response,start_session(db,user.id,persistent=login_in.remember))
-    response.status_code=status.HTTP_204_NO_CONTENT
-    return response
-
-
 def native_social_login(provider:str,login_in:SocialLoginIn,request:Request,db:Session) -> TokenPair:
     user=social_user(provider,login_in,request,db)
     return token_pair(start_session(db,user.id,persistent=True))
-
-
-@router.post("/google",status_code=status.HTTP_204_NO_CONTENT)
-def login_google(login_in:SocialLoginIn,request:Request,response:Response,db:Session=Depends(get_db)):
-    return web_social_login("google",login_in,request,response,db)
-
-
-@router.post("/apple",status_code=status.HTTP_204_NO_CONTENT)
-def login_apple(login_in:SocialLoginIn,request:Request,response:Response,db:Session=Depends(get_db)):
-    return web_social_login("apple",login_in,request,response,db)
 
 
 @router.post("/token/google",response_model=TokenPair)

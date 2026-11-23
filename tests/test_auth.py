@@ -1,5 +1,7 @@
 import pytest
 
+from tests.helpers import sign_in,sign_out
+
 def test_register_creates_user(client):
     response=client.post("/auth/register",json={"email":"Sailor@Example.com","password":"secret123"})
     assert response.status_code == 201
@@ -19,9 +21,9 @@ def test_register_rejects_taken_email(client):
 
 def test_login_than_me(client):
     client.post("/auth/register",json={"email":"sailor@example.com","password":"secret123"})
-    response=client.post("/auth/login",data={"username":"sailor@example.com","password":"secret123"})
+    response=sign_in(client,"sailor@example.com","secret123")
 
-    assert response.status_code == 204
+    assert response.status_code == 200
 
     me=client.get("/auth/me")
     assert me.status_code == 200
@@ -29,8 +31,8 @@ def test_login_than_me(client):
 
 def test_login_fails_the_same_way(client):
     client.post("/auth/register",json={"email":"sailor@example.com","password":"secret123"})
-    wrong_password=client.post("/auth/login",data={"username":"sailor@example.com","password":"wrong123"})
-    unknown_email=client.post("/auth/login",data={"username":"wrong@example.com","password":"secret123"})
+    wrong_password=client.post("/auth/token",data={"username":"sailor@example.com","password":"wrong123"})
+    unknown_email=client.post("/auth/token",data={"username":"wrong@example.com","password":"secret123"})
 
     assert wrong_password.status_code == 401
     assert unknown_email.status_code == 401
@@ -55,8 +57,29 @@ def test_register_rejects_bad_input(client,email,password):
 
 def test_logout_ends_session(client):
     client.post("/auth/register",json={"email":"sailor@example.com","password":"secret1234"})
-    client.post("/auth/login",data={"username":"sailor@example.com","password":"secret1234"})
-    logout=client.post("/auth/logout")
+    sign_in(client,"sailor@example.com","secret1234")
+    token=client.headers["Authorization"]
+    logout=sign_out(client)
     assert logout.status_code == 204
-    me=client.get("/auth/me")
+    # The access token of the ended session stops working at once, not when it runs out
+    me=client.get("/auth/me",headers={"Authorization":token})
     assert me.status_code == 401
+
+
+def test_the_web_cookie_door_is_gone(client):
+    client.post("/auth/register",json={"email":"sailor@example.com","password":"secret123"})
+    for path in ["/auth/login","/auth/refresh","/auth/logout","/auth/google","/auth/apple"]:
+        assert client.post(path,data={"username":"sailor@example.com","password":"secret123"}).status_code == 404
+
+
+def test_an_access_token_in_a_cookie_is_not_accepted(client):
+    client.post("/auth/register",json={"email":"sailor@example.com","password":"secret123"})
+    token=client.post("/auth/token",data={"username":"sailor@example.com","password":"secret123"}).json()["access_token"]
+    client.cookies.set("access_token",token)
+    assert client.get("/auth/me").status_code == 401
+    assert client.get("/auth/me",headers={"Authorization":f"Bearer {token}"}).status_code == 200
+
+
+def test_swagger_is_off_unless_turned_on():
+    from app.core.config import Settings
+    assert Settings.model_fields["docs_enabled"].default is False

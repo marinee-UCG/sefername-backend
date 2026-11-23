@@ -10,6 +10,7 @@ from app.database import Base,get_db
 from app.main import app
 
 from app.models.port import Port
+from tests.helpers import sign_in
 
 if settings.test_database_url is None:
     raise RuntimeError("TEST_DATABASE_URL is not set in .env")
@@ -48,7 +49,7 @@ def client(db_session):
 @pytest.fixture
 def auth_client(client):
     client.post("/auth/register",json={"email":"sailor@example.com","password":"secret123"})
-    client.post("/auth/login",data={"username":"sailor@example.com","password":"secret123"})
+    sign_in(client,"sailor@example.com","secret123")
     return client
 
 @pytest.fixture(autouse=True)

@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from io import BytesIO
-from zipfile import BadZipFile
+from zipfile import BadZipFile, ZipFile
 
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
@@ -15,11 +15,28 @@ ACCEPTED_STATUSES={"Yüklendi","Doğrulandı"}
 
 # A file's rows are read only this far: a real record has tens of rows, not thousands
 MAX_ROWS = 2000
+# An xlsx is a zip: a few MB on the wire can unpack to gigabytes and fill the server's memory (a "zip
+# bomb"). An e-Devlet record unpacks to well under 1 MB; anything past these is refused unread.
+MAX_UNPACKED_BYTES = 40 * 1024 * 1024
+MAX_PARTS = 1000
+
+
+def check_unpacked_size(content: bytes) -> None:
+    """Refuses an xlsx that would unpack too big or into too many parts, before openpyxl opens it.
+    The sizes in the zip's directory are binding: zipfile never unpacks a part past its stated size."""
+    try:
+        with ZipFile(BytesIO(content)) as archive:
+            parts = archive.infolist()
+    except BadZipFile:
+        raise ImportFormatError("This file could not be read as an Excel file.")
+    if len(parts) > MAX_PARTS or sum(part.file_size for part in parts) > MAX_UNPACKED_BYTES:
+        raise ImportFormatError("This file is too large to be an e-Devlet record.")
 
 
 def read_sheet(content: bytes, required: set[str], wrong_file: str) -> tuple[dict, list[tuple]]:
     """The first sheet of an e-Devlet xlsx: ({header: column index}, data rows).
     Shared by the sea service and certificate imports."""
+    check_unpacked_size(content)
     # Not an Excel file at all (a photo, a PDF, a broken download)
     try:
         wb=load_workbook(BytesIO(content),read_only=True,data_only=True)

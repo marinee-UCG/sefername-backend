@@ -4,16 +4,14 @@ from datetime import datetime, timedelta, timezone
 from typing import NamedTuple
 from uuid import uuid4
 
-from fastapi import Response
 from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.audit import security_event
 from app.core.config import settings
-from app.core.security import ACCESS_TOKEN_COOKIE, create_access_token
+from app.core.security import create_access_token
 from app.models.refresh_token import RefreshToken
 
-REFRESH_TOKEN_COOKIE = "refresh_token"
 REFRESH_REUSE_GRACE=timedelta(seconds=30)
 
 
@@ -33,23 +31,6 @@ def _hash(raw_token: str) -> str:
 def _lifetime(persistent: bool) -> timedelta:
     days = settings.refresh_token_expire_days if persistent else settings.session_refresh_expire_days
     return timedelta(days=days)
-
-
-def set_session_cookies(response: Response, tokens:SessionTokens) -> None:
-    common = {"httponly": True, "secure": settings.cookie_secure, "samesite": "lax", "path": "/"}
-    response.set_cookie(
-        key=ACCESS_TOKEN_COOKIE,
-        value=tokens.access_token,
-        max_age=settings.access_token_expire_minutes * 60,
-        **common,
-    )
-    # Without max_age the browser drops the cookie when it closes ("keep me signed in" off)
-    response.set_cookie(
-        key=REFRESH_TOKEN_COOKIE,
-        value=tokens.refresh_token,
-        max_age=int(_lifetime(tokens.persistent).total_seconds()) if tokens.persistent else None,
-        **common,
-    )
 
 
 def start_session(db: Session, user_id: int, persistent: bool) -> SessionTokens:
@@ -160,8 +141,3 @@ def end_all_sessions(db: Session, user_id: int, keep_session_id: str | None = No
         query = query.where(RefreshToken.session_id != keep_session_id)
     db.execute(query.values(revoked_at=datetime.now(timezone.utc)))
     db.commit()
-
-
-def clear_cookies(response: Response) -> None:
-    response.delete_cookie(key=ACCESS_TOKEN_COOKIE, path="/")
-    response.delete_cookie(key=REFRESH_TOKEN_COOKIE, path="/")
