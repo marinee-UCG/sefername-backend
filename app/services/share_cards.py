@@ -48,6 +48,19 @@ def homeward_card(contract:Contract,voyages:list[Voyage]) -> dict:
         "map_svg":voyages_chart(legs) if legs else None,
     }
 
+# No merchant ship keeps up more than this; a higher average means the times were entered wrong
+MAX_PLAUSIBLE_KN = 30
+
+
+def plausible_speed(distance_nm: float | None, hours: float) -> float | None:
+    """Average speed in knots, or None when it cannot be right (no distance, no time, faster than any ship):
+    a share card keeps a wrong number for good."""
+    if not distance_nm or hours <= 0:
+        return None
+    speed = distance_nm / hours
+    return round(speed, 1) if speed <= MAX_PLAUSIBLE_KN else None
+
+
 def eosp_card(voyage:Voyage,contract_voyages:list[Voyage],user_voyages:list[Voyage] | None=None) -> dict:
     contract=voyage.contract
     try:
@@ -55,10 +68,6 @@ def eosp_card(voyage:Voyage,contract_voyages:list[Voyage],user_voyages:list[Voya
     except RouteError:
         r=None
     hours=(voyage.eosp_at-voyage.cosp_at).total_seconds()/3600
-    if r is None:
-        speed=None
-    else:
-        speed=r.distance_nm/hours
     until=voyage.eosp_at.date() + timedelta(days=1)
     any_sea=sea_days_flag(contract.start_date,until,contract_voyages)
     this_sea=sea_days_flag(contract.start_date,until,[voyage])
@@ -85,7 +94,7 @@ def eosp_card(voyage:Voyage,contract_voyages:list[Voyage],user_voyages:list[Voya
         "eosp_at": voyage.eosp_at,
         "distance_nm": round(r.distance_nm) if r else None,
         "hours": round(hours, 1),
-        "speed_kn": round(speed, 1) if speed else None,
+        "speed_kn": plausible_speed(r.distance_nm if r else None, hours),
         "voyage_number": [v.id for v in ordered].index(voyage.id) + 1,
         "contract_day": len(days),
         "days": days,
@@ -176,7 +185,7 @@ def underway_card(voyage: Voyage, now: datetime) -> dict:
         "area": sea_area(where[1], where[0]),
         "latest_noon_at": latest.recorded_at,
         "sailed_nm": round(sailed_nm),
-        "speed_kn": round(sailed_nm / hours, 1) if hours > 0 else None,
+        "speed_kn": plausible_speed(sailed_nm, hours),
         "wind_bft": latest.wind_bft,
         # The last ten days, oldest first
         "daily_nm": [round(d) for d in daily[-10:]],
