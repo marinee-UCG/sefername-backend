@@ -277,6 +277,14 @@ def signon_chart(port: dict) -> str:
     return svg
 
 
+def world_chart(lon: float = 25.0, lat: float = 30.0) -> str:
+    """No route and no port to show (a contract without voyages or a sign-on port): the open chart, land and
+    graticule, round the Mediterranean and the oceans either side, so a card never has an empty top."""
+    P = Projection(lon - 60, lon + 60, lat - 42, lat + 38, (0, 0, W, CHART_H))
+    P = Projection(P.lon_at(0), P.lon_at(W), P.lat_at(CHART_H), P.lat_at(0), (0, 0, W, CHART_H))
+    return graticule(P) + land(P, 1.4)
+
+
 def underway_chart(start: dict, coords) -> str:
     """A voyage under way: the under way card. The track from the departure port up to the latest noon
     report, which gets a filled dot with a soft halo. No destination.

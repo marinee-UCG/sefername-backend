@@ -5,7 +5,7 @@ from datetime import datetime
 from app.services.noon_track import track,voyage_route,with_distances
 from app.services.sea_areas import sea_area
 from app.services.routing import RouteError
-from app.services.chart_render import voyages_chart,voyage_chart,departure_chart,signon_chart,underway_chart
+from app.services.chart_render import voyages_chart,voyage_chart,departure_chart,signon_chart,underway_chart,world_chart
 
 def sea_days_flag(start:date,end:date,voyages:list[Voyage]) -> list[bool]:
     total_days=(end-start).days
@@ -15,6 +15,11 @@ def sea_days_flag(start:date,end:date,voyages:list[Voyage]) -> list[bool]:
         at_sea=any(v.cosp_at.date() <= day <= v.eosp_at.date() for v in voyages)
         flags.append(at_sea)
     return flags
+
+def empty_contract_chart(contract:Contract) -> str:
+    port=contract.sign_on_port
+    return signon_chart({"name":port.name,"lon":port.lon,"lat":port.lat}) if port else world_chart()
+
 
 def homeward_card(contract:Contract,voyages:list[Voyage]) -> dict:
     voyages=sorted(voyages,key=lambda v:v.cosp_at)
@@ -45,7 +50,8 @@ def homeward_card(contract:Contract,voyages:list[Voyage]) -> dict:
         "sailed_nm":round(sailed_nm),
         "ports":len(ports),
         "days":flags,
-        "map_svg":voyages_chart(legs) if legs else None,
+        # No voyages yet: the sign-on port, or the open chart; never an empty top
+        "map_svg":voyages_chart(legs) if legs else empty_contract_chart(contract),
     }
 
 # No merchant ship keeps up more than this; a higher average means the times were entered wrong
@@ -161,7 +167,7 @@ def signon_card(contract: Contract, user_contracts: list[Contract]) -> dict:
         "planned_days": (planned_end - contract.start_date).days if planned_end else None,
         "planned_end_date": planned_end,
         "vessel_type": contract.vessel.vessel_type,
-        "map_svg": signon_chart({"name": port.name, "lon": port.lon, "lat": port.lat}) if port else None,
+        "map_svg": signon_chart({"name": port.name, "lon": port.lon, "lat": port.lat}) if port else world_chart(),
     }
 
 
