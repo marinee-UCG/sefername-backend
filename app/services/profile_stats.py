@@ -15,6 +15,25 @@ RANK_STEPS=[
     ("Master",("Master",),None)
 ]
 
+# The rank ladders for counting promotions: a higher rank than any held before in the same department.
+# Finer than RANK_STEPS (the licence steps): Third to Second Officer is a promotion on the same licence.
+RANK_ORDER={
+    "engine":["fourth engineer","third engineer","second engineer","chief engineer"],
+    "deck":["third officer","second officer","chief officer","master"],
+}
+
+
+def rank_place(rank: str | None) -> tuple[str, int] | None:
+    """(department, place on its ladder) for a known rank, None for one the ladders do not know."""
+    if rank is None:
+        return None
+    wanted=" ".join(rank.lower().split())
+    for department,ladder in RANK_ORDER.items():
+        if wanted in ladder:
+            return department,ladder.index(wanted)
+    return None
+
+
 MILESTONES = [
     # Sea time
     ("days_100", "sea_time", "100 days at sea", "sea_days", 100),
@@ -246,10 +265,9 @@ def contract_timelines(contracts)-> dict:
         vessels.add(contract.vessel.id)
         if contract.vessel.vessel_type is not None:
             types.add(contract.vessel.vessel_type)
-        step=find_step(contract.rank)
-        if step is not None:
-            index=RANK_STEPS.index(step)
-            department="engine" if index <3 else "deck"
+        place=rank_place(contract.rank)
+        if place is not None:
+            department,index=place
             if department in highest and index > highest[department]:
                 promotions+=1
             highest[department]=max(highest.get(department,index),index)
