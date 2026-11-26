@@ -2,6 +2,7 @@ from datetime import date,datetime,timedelta
 from app.schemas.profile import Promotion
 from app.schemas.profile import TypeDays,RankDays,ContractRecord,VoyageRecord,PortRecord
 from app.schemas.profile import MilestoneOut,ProfileRecords,ProfileStats,ProfileTotals
+from app.services.continents import CONTINENTS,continent_of
 from app.services.noon_track import voyage_fraction
 from app.services.routing import RouteError,route_prefix
 from app.services.voyage_speed import estimated_speed_kn
@@ -35,11 +36,21 @@ def rank_place(rank: str | None) -> tuple[str, int] | None:
 
 
 MILESTONES = [
-    # Sea time
+    # Sea time: close steps early on (the first contracts), wider ones later
+    ("days_30", "sea_time", "30 days at sea", "sea_days", 30),
+    ("days_50", "sea_time", "50 days at sea", "sea_days", 50),
     ("days_100", "sea_time", "100 days at sea", "sea_days", 100),
+    ("days_150", "sea_time", "150 days at sea", "sea_days", 150),
+    ("days_200", "sea_time", "200 days at sea", "sea_days", 200),
+    ("days_250", "sea_time", "250 days at sea", "sea_days", 250),
     ("days_365", "sea_time", "One year at sea", "sea_days", 365),
+    ("days_500", "sea_time", "500 days at sea", "sea_days", 500),
+    ("days_750", "sea_time", "750 days at sea", "sea_days", 750),
     ("days_1000", "sea_time", "1,000 days at sea", "sea_days", 1000),
+    ("days_1500", "sea_time", "1,500 days at sea", "sea_days", 1500),
     ("days_2000", "sea_time", "2,000 days at sea", "sea_days", 2000),
+    ("days_2500", "sea_time", "2,500 days at sea", "sea_days", 2500),
+    ("days_3000", "sea_time", "3,000 days at sea", "sea_days", 3000),
     ("days_3650", "sea_time", "Ten years at sea", "sea_days", 3650),
     # Distance
     ("nm_10k", "distance", "10,000 nm", "distance_nm", 10000),
@@ -52,6 +63,16 @@ MILESTONES = [
     ("ports_50", "ports", "50 ports", "ports", 50),
     ("countries_10", "ports", "10 countries", "countries", 10),
     ("countries_25", "ports", "25 countries", "countries", 25),
+    # Continents: a port called at on each; Continental is the six a merchant ship reaches (Antarctica is
+    # its own, rare one)
+    ("continent_europe", "continents", "Europe", "continent:europe", 1),
+    ("continent_asia", "continents", "Asia", "continent:asia", 1),
+    ("continent_africa", "continents", "Africa", "continent:africa", 1),
+    ("continent_north_america", "continents", "North America", "continent:north_america", 1),
+    ("continent_south_america", "continents", "South America", "continent:south_america", 1),
+    ("continent_oceania", "continents", "Oceania", "continent:oceania", 1),
+    ("continental", "continents", "Continental", "continents", 6),
+    ("continent_antarctica", "continents", "Antarctica", "continent:antarctica", 1),
     # Crossings
     ("cross_equator", "crossings", "Crossed the equator", "crossing:equator", 1),
     ("cross_date_line", "crossings", "Crossed the date line", "crossing:date_line", 1),
@@ -303,6 +324,28 @@ def voyage_timelines(voyages,today:date,now:datetime,route_for) -> dict:
         timelines["countries"].append((day,len(countries)))
     return timelines
 
+# The six continents Continental counts
+INHABITED=tuple(c for c in CONTINENTS if c != "antarctica")
+
+
+def continent_timelines(voyages,today:date) -> dict:
+    """The day each continent was first reached ("continent:asia": [(day, 1)]) and the count of the six
+    inhabited ones over time ("continents"). A port counts on the voyage's arrival day (today while
+    still under way), the departure port too: it was reached before that voyage."""
+    ordered=sorted(voyages,key=lambda v:v.cosp_at)
+    seen=set()
+    timelines={"continents":[]}
+    for voyage in ordered:
+        day=voyage.eosp_at.date() if voyage.eosp_at is not None else today
+        for port in (voyage.from_port,voyage.to_port):
+            continent=continent_of(port)
+            if continent is None or continent in seen:
+                continue
+            seen.add(continent)
+            timelines["continent:" + continent]=[(day,1)]
+        timelines["continents"].append((day,len(seen & set(INHABITED))))
+    return timelines
+
 def sea_days_reached(contracts,today:date,target:int) -> date | None:
     """The day the sea time first reached `target` days. Sea time grows every day of a
     contract, so the day can fall in the middle of one."""
@@ -378,6 +421,10 @@ def build_profile_stats(user,contracts,voyages,today:date,now:datetime,route_for
     }
     timelines=contract_timelines(contracts)
     timelines.update(voyage_timelines(voyages,today,now,route_for))
+    timelines.update(continent_timelines(voyages,today))
+    for metric,points in timelines.items():
+        if metric.startswith("continent"):
+            values[metric]=points[-1][1] if points else 0
     promotions=timelines["promotions"]
     values["promotions"]=promotions[-1][1] if promotions else 0
     for name in voyage_sums["crossings"]:
