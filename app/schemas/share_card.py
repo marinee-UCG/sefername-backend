@@ -48,6 +48,9 @@ class SignOnCardOut(BaseModel):
     planned_days:int | None
     planned_end_date:date | None
     vessel_type:str | None
+    # The flight to the ship, when its start is known (city only, never the position)
+    from_city:str | None
+    flight_km:int | None
     map_svg:str | None
 
 

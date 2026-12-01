@@ -136,7 +136,8 @@ def create_contract(
         vessel_id=vessel.id,
         user_id=current_user.id,
         planned_end_date=contract_in.planned_end_date,
-        sign_on_port_id=contract_in.sign_on_port_id
+        sign_on_port_id=contract_in.sign_on_port_id,
+        departure=contract_in.departure.model_dump() if contract_in.departure else None,
     )
     db.add(contract)
     db.commit()

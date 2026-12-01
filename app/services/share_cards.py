@@ -5,7 +5,8 @@ from datetime import datetime
 from app.services.noon_track import track,voyage_route,with_distances
 from app.services.sea_areas import sea_area
 from app.services.routing import RouteError
-from app.services.chart_render import voyages_chart,voyage_chart,departure_chart,signon_chart,underway_chart,world_chart
+from app.services.chart_render import voyages_chart,voyage_chart,departure_chart,signon_chart,underway_chart,world_chart,flight_chart
+from app.services.flight import distance_km,great_circle
 
 def sea_days_flag(start:date,end:date,voyages:list[Voyage]) -> list[bool]:
     total_days=(end-start).days
@@ -146,6 +147,26 @@ def _same_rank(a: str, b: str) -> bool:
     return " ".join(a.lower().split()) == " ".join(b.lower().split())
 
 
+# Closer than this, the sailor was already there: no flight to draw
+MIN_FLIGHT_KM = 50
+
+
+def _signon_map(contract: Contract) -> dict:
+    """The chart of the sign-on card, with the flight's start and length when there is one to draw."""
+    port, departure = contract.sign_on_port, contract.departure
+    if port is None:
+        return {"from_city": None, "flight_km": None, "map_svg": world_chart()}
+    end = {"name": port.name, "lon": port.lon, "lat": port.lat}
+    if departure is not None:
+        start = (departure["lon"], departure["lat"])
+        km = distance_km(start, (port.lon, port.lat))
+        if km >= MIN_FLIGHT_KM:
+            city = {"name": departure["city"], "lon": start[0], "lat": start[1]}
+            chart = flight_chart(city, end, great_circle(start, (port.lon, port.lat)))
+            return {"from_city": departure["city"], "flight_km": round(km), "map_svg": chart}
+    return {"from_city": None, "flight_km": None, "map_svg": signon_chart(end)}
+
+
 def signon_card(contract: Contract, user_contracts: list[Contract]) -> dict:
     """The sign-on card: rank, port, which contract this is, and the planned length.
 
@@ -167,7 +188,7 @@ def signon_card(contract: Contract, user_contracts: list[Contract]) -> dict:
         "planned_days": (planned_end - contract.start_date).days if planned_end else None,
         "planned_end_date": planned_end,
         "vessel_type": contract.vessel.vessel_type,
-        "map_svg": signon_chart({"name": port.name, "lon": port.lon, "lat": port.lat}) if port else world_chart(),
+        **_signon_map(contract),
     }
 
 

@@ -277,6 +277,40 @@ def signon_chart(port: dict) -> str:
     return svg
 
 
+# A plane seen from above, nose to the right, about 64 px long, drawn round (0, 0)
+PLANE = ("M32 0C32 3 28 5 22 5L8 5L-8 28L-15 28L-7 5L-20 5L-27 13L-32 13L-27 0"
+         "L-32 -13L-27 -13L-20 -5L-7 -5L-15 -28L-8 -28L8 -5L22 -5C28 -5 32 -3 32 0Z")
+
+
+def flight_chart(city: dict, port: dict, line: list[tuple[float, float]]) -> str:
+    """Joining a ship from ashore: the sign-on card when the journey's start is known. A dashed flight from
+    the city (open ring) to the sign-on port (filled, with a soft halo), a plane half way along it.
+
+    `city` / `port`: {"name", "lon", "lat"}; `line`: the great circle between them, (lon, lat).
+    """
+    P = fit_view(line, (150, 300, 930, 1050), min_span=5.0)
+    pixels = [P(lon, lat) for lon, lat in line]
+    d = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in pixels)
+    svg = graticule(P) + land(P, 1.1)
+    svg += f'<path d="{d}" fill="none" stroke="var(--halo)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>'
+    svg += f'<path class="flight" d="{d}" fill="none" stroke="var(--acc)" stroke-width="5" stroke-linecap="round" stroke-dasharray="4 17"/>'
+    (sx, sy), (ex, ey) = pixels[0], pixels[-1]
+    svg += f'<circle cx="{sx:.1f}" cy="{sy:.1f}" r="13" fill="var(--halo)" stroke="var(--acc)" stroke-width="5.5"/>'
+    svg += f'<circle cx="{ex:.1f}" cy="{ey:.1f}" r="26" fill="var(--acc)" fill-opacity=".22"/>'
+    svg += f'<circle cx="{ex:.1f}" cy="{ey:.1f}" r="13" fill="var(--acc)"/>'
+    # Half way along, turned the way the line runs there
+    mid = len(pixels) // 2
+    (ax, ay), (bx, by) = pixels[max(0, mid - 1)], pixels[min(len(pixels) - 1, mid + 1)]
+    x, y = pixels[mid]
+    heading = math.degrees(math.atan2(by - ay, bx - ax))
+    svg += (f'<path class="plane" d="{PLANE}" transform="translate({x:.1f} {y:.1f}) rotate({heading:.1f})" '
+            'fill="var(--acc)" stroke="var(--halo)" stroke-width="5" stroke-linejoin="round"/>')
+    taken = [(x - 50, y - 50, x + 50, y + 50)]
+    svg += _end_label(P, *line[-1], port["name"], "SIGN-ON", taken)
+    svg += _end_label(P, *line[0], city["name"], "FROM", taken)
+    return svg
+
+
 def world_chart(lon: float = 25.0, lat: float = 30.0) -> str:
     """No route and no port to show (a contract without voyages or a sign-on port): the open chart, land and
     graticule, round the Mediterranean and the oceans either side, so a card never has an empty top."""
