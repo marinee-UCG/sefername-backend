@@ -191,6 +191,18 @@ def revoke_token(refresh_in:RefreshIn,db:Session=Depends(get_db)):
 
 def verified_identity(provider:str,login_in:SocialLoginIn,request:Request) -> SocialIdentity:
     """The provider's ID token checked (services/social_auth.py), its errors turned into HTTP codes."""
+    # Refused tokens are counted per address, like wrong passwords: checking one costs work (and an unknown
+    # key id sends us to the provider), so nobody may try them without end
+    address_key=f"social:{request.client.host if request.client else 'unknown'}"
+    wait=login_throttle.retry_after(address_key,MAX_FAILURES_PER_ADDRESS)
+    if wait:
+        security_event("social_login_blocked",request,provider=provider,retry_after=wait)
+        minutes=max(1,round(wait/60))
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many sign-in attempts. Try again in {minutes} minute{'s' if minutes>1 else ''}.",
+            headers={"Retry-After":str(wait)},
+        )
     try:
         return verify_id_token(provider,login_in.id_token,login_in.nonce)
     except ProviderDisabledError:
@@ -202,6 +214,7 @@ def verified_identity(provider:str,login_in:SocialLoginIn,request:Request) -> So
         )
     except SocialAuthError as exc:
         # The reason stays in our log; the user only learns that it did not work
+        login_throttle.record_failure(address_key)
         security_event("social_login_failed",request,provider=provider,reason=str(exc)[:100])
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

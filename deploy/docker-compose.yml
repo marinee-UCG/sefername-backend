@@ -1,12 +1,10 @@
 # Sefernâme on one server.
 #
-#   internet ──443──▶ web (Caddy: HTTPS, React build, /api proxy) ──▶ api (FastAPI) ──▶ db (PostgreSQL)
-#                                                                      migrate runs once before api starts
-#                                                                      backup dumps the database every night
+#   internet ──443──▶ web (Caddy: HTTPS, /api proxy) ──▶ api (FastAPI) ──▶ db (PostgreSQL)
+#                                                          migrate runs once before api starts
+#                                                          backup dumps the database every night
 #
-# Expects the two repos side by side:
-#   ~/sefername/seafarer-panel-backend   (this file is in its deploy/ folder)
-#   ~/sefername/seafarer-panel-frontend
+# The product is the iOS app and this API: there is no web page (the web frontend is not used).
 # Run from this folder:  docker compose up -d --build      (secrets come from deploy/.env, see .env.example)
 
 name: sefername
@@ -63,13 +61,7 @@ services:
     # No ports: only Caddy talks to it (uvicorn trusts its forwarded headers because of that)
 
   web:
-    build:
-      context: ../../seafarer-panel-frontend
-      args:
-        # Baked into the page at build time (public id, not a secret); empty = no Google button
-        VITE_GOOGLE_CLIENT_ID: ${GOOGLE_WEB_CLIENT_ID:-}
-        VITE_APPLE_CLIENT_ID: ${APPLE_WEB_CLIENT_ID:-}
-        VITE_APPLE_REDIRECT_URI: ${APPLE_REDIRECT_URI:-}
+    image: caddy:2-alpine
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN:?Set DOMAIN in deploy/.env}
