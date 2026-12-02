@@ -10,8 +10,9 @@ class Settings(BaseSettings):
     secret_key:str=Field(min_length=32)
     algorithm:str="HS256"
     access_token_expire_minutes:int = 30
-    # Refresh token: 30 days with "keep me signed in", otherwise one day (and the browser session)
-    refresh_token_expire_days:int = 30
+    # Refresh token: 180 days on the phone (renewed on every refresh), so four months at sea without a
+    # connection do not end the session (2026-12-02); one day without "keep me signed in"
+    refresh_token_expire_days:int = 180
     session_refresh_expire_days:int = 1
     upload_dir:str="uploads"
     # Uploaded files and sensitive fields (document numbers...) are stored encrypted (AES-256-GCM)

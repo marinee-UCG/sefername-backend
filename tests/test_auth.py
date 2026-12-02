@@ -83,3 +83,20 @@ def test_an_access_token_in_a_cookie_is_not_accepted(client):
 def test_swagger_is_off_unless_turned_on():
     from app.core.config import Settings
     assert Settings.model_fields["docs_enabled"].default is False
+
+
+def test_a_phone_stays_signed_in_through_a_long_contract_offline(client,db_session):
+    # Four months at sea without a connection must not end the session (2026-12-02): 180 days from the
+    # sign-in, and again from every refresh
+    from datetime import datetime,timedelta,timezone
+    from sqlalchemy import select
+    from app.models.refresh_token import RefreshToken
+
+    client.post("/auth/register",json={"email":"longhaul@example.com","password":"secret123"})
+    sign_in(client,"longhaul@example.com","secret123")
+    soon=datetime.now(timezone.utc)+timedelta(days=179)
+    assert db_session.scalar(select(RefreshToken.expires_at).order_by(RefreshToken.id.desc()).limit(1)) > soon
+
+    refreshed=client.post("/auth/token/refresh",json={"refresh_token":client.refresh_token})
+    assert refreshed.status_code == 200
+    assert db_session.scalar(select(RefreshToken.expires_at).order_by(RefreshToken.id.desc()).limit(1)) > soon
