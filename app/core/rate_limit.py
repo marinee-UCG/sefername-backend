@@ -64,3 +64,5 @@ register_throttle = LoginThrottle()
 # Passport reads: each one keeps a CPU busy for seconds, so a few per hour per user
 # (per user, not per address: a whole ship shares one address)
 extract_throttle = LoginThrottle(window_seconds=60 * 60)
+#Ship searches that reach VesselAPI the monthly quota is shared by everyone,so a few per hour per users
+registry_throttle=LoginThrottle(window_seconds=60*60)
