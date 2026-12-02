@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     currency_feed_url:str="https://www.tcmb.gov.tr/kurlar/today.xml"
     currency_refresh_minutes:int=60
     currency_codes:list[str]=["USD","EUR","GBP"]
+    vessel_data_api:str=""
+    registry_searches_per_hour:int=20
+    vessel_port_api:str=""
     
 
     model_config=SettingsConfigDict(env_file=".env")
