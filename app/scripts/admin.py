@@ -2,6 +2,7 @@ import argparse
 import sys
 import app.main
 from sqlalchemy import select,func
+from sqlalchemy.orm import selectinload
 
 from app.database import SessionLocal
 from app.models.user import User
@@ -38,12 +39,24 @@ def cmd_show(db,email):
     certificates=db.scalar(select(func.count()).select_from(Certificate).where(Certificate.user_id==user.id))
     documents=db.scalar(select(func.count()).select_from(IdentityDocument).where(IdentityDocument.user_id==user.id))
     providers=db.scalars(select(UserIdentity.provider).where(UserIdentity.user_id==user.id)).all()
+    # The contracts themselves, newest first, with their vessels in one extra query
+    contract_list=db.scalars(
+        select(Contract)
+        .where(Contract.user_id==user.id)
+        .options(selectinload(Contract.vessel))
+        .order_by(Contract.start_date.desc())
+    ).all()
+    
 
     print(f"#{user.id}  {user.email}")
     print(f" created: {user.created_at:%Y-%m-%d}")
     print(f" password:{'yes' if user.hashed_password is not None else 'no'}")
     print(f" sign-in-with: {', '.join(providers) or '-'}")
     print(f" contracts:{contracts} certificates {certificates} documents:{documents}")
+    for contract in contract_list:
+        until=contract.end_date.isoformat() if contract.end_date else "on board"
+        imo=f" (IMO {contract.vessel.imo})" if contract.vessel.imo else ""
+        print(f"  contract #{contract.id}  {contract.start_date} -> {until}  {contract.vessel.name}{imo}  {contract.rank}  {contract.company}")
     return user
 
 def cmd_delete(db,email):
